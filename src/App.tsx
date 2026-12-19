@@ -18,6 +18,7 @@ import { HomeDashboard } from './components/HomeDashboard';
 import { ReportScamView } from './components/ReportScamView';
 import { PublicAlertsView } from './components/PublicAlertsView';
 import { TrackReportView } from './components/TrackReportView';
+import { ScamQuizView } from './components/ScamQuizView';
 import { ReviewerDashboardView } from './components/ReviewerDashboardView';
 
 const SECTION_TITLES: Record<NavSection, string> = {
@@ -26,6 +27,7 @@ const SECTION_TITLES: Record<NavSection, string> = {
   analyze: 'Report a Scam',
   alerts: 'Campus Alerts',
   track: 'Track Report',
+  quiz: 'Safety Quiz',
   reviewer: 'Reviewer Login',
 };
 
@@ -233,6 +235,13 @@ export default function App() {
             <TrackReportView
               initialReportId={trackTargetId}
               lastSubmittedId={lastSubmittedId}
+            />
+          )}
+
+          {section === 'quiz' && (
+            <ScamQuizView
+              onReportScam={() => handleNavigate('report')}
+              onViewAlerts={() => handleNavigate('alerts')}
             />
           )}
 

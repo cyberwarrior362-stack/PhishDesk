@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import {
   FileWarning,
+  GraduationCap,
   Home,
   Lock,
   SearchCheck,
@@ -27,6 +28,7 @@ const STUDENT_NAV: Array<{
   { id: 'report', label: 'Report a Scam', icon: FileWarning },
   { id: 'track', label: 'Track Report', icon: SearchCheck },
   { id: 'alerts', label: 'Campus Alerts', icon: ShieldAlert },
+  { id: 'quiz', label: 'Safety Quiz', icon: GraduationCap },
 ];
 
 export function Sidebar({

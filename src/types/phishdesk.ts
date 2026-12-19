@@ -158,6 +158,7 @@ export type NavSection =
   | 'analyze'
   | 'alerts'
   | 'track'
+  | 'quiz'
   | 'reviewer';
 
 export const ADMIN_EMAIL = 'cyberwarrior362@gmail.com';
