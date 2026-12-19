@@ -1,0 +1,444 @@
+{
+  "entities": {
+    "Report": {
+      "title": "Report",
+      "description": "Private campus scam report submitted by a student. Readable and reviewable only by authorized reviewers.",
+      "type": "object",
+      "properties": {
+        "reportId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "messageText": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 4000
+        },
+        "originalUrl": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "normalizedUrl": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "urlHash": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "displayDomain": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Internship Offer",
+            "Scholarship Offer",
+            "Fee / Payment Request",
+            "Account / OTP Request",
+            "General Campus Message"
+          ]
+        },
+        "warningCodes": {
+          "type": "array",
+          "description": "Bounded list of rule-based warning codes (max 10)."
+        },
+        "warningSummary": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "signalLevel": {
+          "type": "string",
+          "enum": ["LOW", "MODERATE", "HIGH"]
+        },
+        "reporterName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "reporterEmail": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "screenshotName": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "screenshotNote": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING", "SAFE", "SUSPICIOUS", "SCAM"]
+        },
+        "reviewExplanation": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "reviewedBy": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "reviewedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "isDemo": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "reportId",
+        "messageText",
+        "originalUrl",
+        "normalizedUrl",
+        "urlHash",
+        "displayDomain",
+        "category",
+        "warningCodes",
+        "warningSummary",
+        "signalLevel",
+        "reporterName",
+        "reporterEmail",
+        "screenshotName",
+        "screenshotNote",
+        "status",
+        "reviewExplanation",
+        "reviewedBy",
+        "isDemo",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ReportStatus": {
+      "title": "ReportStatus",
+      "description": "Public, zero-PII status projection looked up exclusively by exact reportId.",
+      "type": "object",
+      "properties": {
+        "reportId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Internship Offer",
+            "Scholarship Offer",
+            "Fee / Payment Request",
+            "Account / OTP Request",
+            "General Campus Message"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING", "SAFE", "SUSPICIOUS", "SCAM"]
+        },
+        "signalLevel": {
+          "type": "string",
+          "enum": ["LOW", "MODERATE", "HIGH"]
+        },
+        "warningCount": {
+          "type": "integer"
+        },
+        "normalizedUrl": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "urlHash": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "displayDomain": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "reviewExplanation": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "isDemo": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "reviewedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "reportId",
+        "category",
+        "status",
+        "signalLevel",
+        "warningCount",
+        "normalizedUrl",
+        "urlHash",
+        "displayDomain",
+        "reviewExplanation",
+        "isDemo",
+        "createdAt",
+        "updatedAt",
+        "reviewedAt"
+      ]
+    },
+    "UrlGroup": {
+      "title": "UrlGroup",
+      "description": "Deduplicated URL cluster tracking normalized URL report counts without exposing reporter identities.",
+      "type": "object",
+      "properties": {
+        "urlHash": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "normalizedUrl": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 1000
+        },
+        "displayDomain": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "reportCount": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING", "SAFE", "SUSPICIOUS", "SCAM"]
+        },
+        "isDemo": {
+          "type": "boolean"
+        },
+        "lastReportedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "urlHash",
+        "normalizedUrl",
+        "displayDomain",
+        "reportCount",
+        "status",
+        "isDemo",
+        "lastReportedAt"
+      ]
+    },
+    "PublicAlert": {
+      "title": "PublicAlert",
+      "description": "Reviewer-confirmed scam alerts shown on the Public Campus Alert Board with zero private student information.",
+      "type": "object",
+      "properties": {
+        "reportId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 140
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Internship Offer",
+            "Scholarship Offer",
+            "Fee / Payment Request",
+            "Account / OTP Request",
+            "General Campus Message"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["SCAM"]
+        },
+        "redactedSnippet": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 600
+        },
+        "normalizedUrl": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "urlHash": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "displayDomain": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "warningTitles": {
+          "type": "array",
+          "description": "Bounded list of detected warning titles (max 8)."
+        },
+        "reviewExplanation": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1500
+        },
+        "reportCount": {
+          "type": "integer"
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["HIGH", "CRITICAL"]
+        },
+        "isDemo": {
+          "type": "boolean"
+        },
+        "confirmedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "reportId",
+        "title",
+        "category",
+        "status",
+        "redactedSnippet",
+        "normalizedUrl",
+        "urlHash",
+        "displayDomain",
+        "warningTitles",
+        "reviewExplanation",
+        "reportCount",
+        "severity",
+        "isDemo",
+        "confirmedAt",
+        "updatedAt"
+      ]
+    },
+    "Reviewer": {
+      "title": "Reviewer",
+      "description": "Authorized campus reviewer account UID managed solely by the admin.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "addedBy": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "addedBy", "createdAt"]
+    },
+    "CampusStats": {
+      "title": "CampusStats",
+      "description": "Public aggregate metrics for the dashboard and trend visualization.",
+      "type": "object",
+      "properties": {
+        "totalReports": { "type": "integer" },
+        "pendingCount": { "type": "integer" },
+        "scamCount": { "type": "integer" },
+        "suspiciousCount": { "type": "integer" },
+        "safeCount": { "type": "integer" },
+        "catInternship": { "type": "integer" },
+        "catScholarship": { "type": "integer" },
+        "catFeePayment": { "type": "integer" },
+        "catCredentials": { "type": "integer" },
+        "catGeneral": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "totalReports",
+        "pendingCount",
+        "scamCount",
+        "suspiciousCount",
+        "safeCount",
+        "catInternship",
+        "catScholarship",
+        "catFeePayment",
+        "catCredentials",
+        "catGeneral",
+        "updatedAt"
+      ]
+    },
+    "MetaSentinel": {
+      "title": "MetaSentinel",
+      "description": "Reviewer-only sentinel document guarding one-time sample data seeding.",
+      "type": "object",
+      "properties": {
+        "seeded": { "type": "boolean" },
+        "seededBy": { "type": "string", "maxLength": 160 },
+        "seededAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["seeded", "seededBy", "seededAt"]
+    }
+  },
+  "firestore": {
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/Report" },
+      "description": "Private full report submissions. Public create only; reviewer-only read, list, update, delete."
+    },
+    "/report_status/{reportId}": {
+      "schema": { "$ref": "#/entities/ReportStatus" },
+      "description": "Zero-PII status tracking documents accessible by exact Report ID."
+    },
+    "/url_groups/{urlHash}": {
+      "schema": { "$ref": "#/entities/UrlGroup" },
+      "description": "Normalized URL duplicate groups tracking report counts per unique URL."
+    },
+    "/public_alerts/{reportId}": {
+      "schema": { "$ref": "#/entities/PublicAlert" },
+      "description": "Reviewer-confirmed SCAM alerts displayed on the Public Campus Alert Board."
+    },
+    "/reviewers/{uid}": {
+      "schema": { "$ref": "#/entities/Reviewer" },
+      "description": "Admin-managed authorized campus reviewers."
+    },
+    "/stats/{docId}": {
+      "schema": { "$ref": "#/entities/CampusStats" },
+      "description": "Aggregate campus counters stored at /stats/campus."
+    },
+    "/meta/{docId}": {
+      "schema": { "$ref": "#/entities/MetaSentinel" },
+      "description": "Sentinel metadata stored at /meta/demo_seed."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "PhishDesk",
+  "description": "Campus scam reporting, rule-based phishing warning detection, duplicate URL grouping, reviewer triage, public alert board, and live report status tracking.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,388 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function isAdmin() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() == 'cyberwarrior362@gmail.com';
+    }
+    function isReviewer() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && (isAdmin() || exists(/databases/$(database)/documents/reviewers/$(request.auth.uid)));
+    }
+    function isValidCategory(cat) {
+      return cat in [
+        'Internship Offer',
+        'Scholarship Offer',
+        'Fee / Payment Request',
+        'Account / OTP Request',
+        'General Campus Message'
+      ];
+    }
+    function isValidStatus(st) {
+      return st in ['PENDING', 'SAFE', 'SUSPICIOUS', 'SCAM'];
+    }
+    function isValidSignal(sig) {
+      return sig in ['LOW', 'MODERATE', 'HIGH'];
+    }
+    function isValidWarningList(arr, maxLen) {
+      return arr is list
+        && arr.size() <= maxLen
+        && (arr.size() == 0 || arr[0] is string);
+    }
+
+    // Validation blueprint: Report
+    function isValidReport(data, reportId) {
+      return data.keys().hasAll([
+          'reportId', 'messageText', 'originalUrl', 'normalizedUrl', 'urlHash',
+          'displayDomain', 'category', 'warningCodes', 'warningSummary', 'signalLevel',
+          'reporterName', 'reporterEmail', 'screenshotName', 'screenshotNote',
+          'status', 'reviewExplanation', 'reviewedBy', 'reviewedAt',
+          'isDemo', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'reportId', 'messageText', 'originalUrl', 'normalizedUrl', 'urlHash',
+          'displayDomain', 'category', 'warningCodes', 'warningSummary', 'signalLevel',
+          'reporterName', 'reporterEmail', 'screenshotName', 'screenshotNote',
+          'status', 'reviewExplanation', 'reviewedBy', 'reviewedAt',
+          'isDemo', 'createdAt', 'updatedAt'
+        ])
+        && data.reportId == reportId
+        && data.reportId is string && data.reportId.size() >= 6 && data.reportId.size() <= 40
+        && data.messageText is string && data.messageText.size() >= 10 && data.messageText.size() <= 4000
+        && data.originalUrl is string && data.originalUrl.size() <= 1000
+        && data.normalizedUrl is string && data.normalizedUrl.size() <= 1000
+        && data.urlHash is string && data.urlHash.size() <= 64
+        && data.displayDomain is string && data.displayDomain.size() <= 200
+        && isValidCategory(data.category)
+        && isValidWarningList(data.warningCodes, 10)
+        && data.warningSummary is string && data.warningSummary.size() <= 1500
+        && isValidSignal(data.signalLevel)
+        && data.reporterName is string && data.reporterName.size() <= 120
+        && data.reporterEmail is string && data.reporterEmail.size() <= 160
+        && data.screenshotName is string && data.screenshotName.size() <= 160
+        && data.screenshotNote is string && data.screenshotNote.size() <= 500
+        && isValidStatus(data.status)
+        && data.reviewExplanation is string && data.reviewExplanation.size() <= 1500
+        && data.reviewedBy is string && data.reviewedBy.size() <= 160
+        && (data.reviewedAt == null || data.reviewedAt is timestamp)
+        && data.isDemo is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation blueprint: ReportStatus (zero PII)
+    function isValidReportStatus(data, reportId) {
+      return data.keys().hasAll([
+          'reportId', 'category', 'status', 'signalLevel', 'warningCount',
+          'normalizedUrl', 'urlHash', 'displayDomain', 'reviewExplanation',
+          'isDemo', 'createdAt', 'updatedAt', 'reviewedAt'
+        ])
+        && data.keys().hasOnly([
+          'reportId', 'category', 'status', 'signalLevel', 'warningCount',
+          'normalizedUrl', 'urlHash', 'displayDomain', 'reviewExplanation',
+          'isDemo', 'createdAt', 'updatedAt', 'reviewedAt'
+        ])
+        && data.reportId == reportId
+        && data.reportId is string && data.reportId.size() >= 6 && data.reportId.size() <= 40
+        && isValidCategory(data.category)
+        && isValidStatus(data.status)
+        && isValidSignal(data.signalLevel)
+        && data.warningCount is int && data.warningCount >= 0 && data.warningCount <= 20
+        && data.normalizedUrl is string && data.normalizedUrl.size() <= 1000
+        && data.urlHash is string && data.urlHash.size() <= 64
+        && data.displayDomain is string && data.displayDomain.size() <= 200
+        && data.reviewExplanation is string && data.reviewExplanation.size() <= 1500
+        && data.isDemo is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && (data.reviewedAt == null || data.reviewedAt is timestamp);
+    }
+
+    // Validation blueprint: UrlGroup (zero PII)
+    function isValidUrlGroup(data, urlHash) {
+      return data.keys().hasAll([
+          'urlHash', 'normalizedUrl', 'displayDomain', 'reportCount',
+          'status', 'isDemo', 'lastReportedAt'
+        ])
+        && data.keys().hasOnly([
+          'urlHash', 'normalizedUrl', 'displayDomain', 'reportCount',
+          'status', 'isDemo', 'lastReportedAt'
+        ])
+        && data.urlHash == urlHash
+        && data.urlHash is string && data.urlHash.size() >= 16 && data.urlHash.size() <= 64
+        && data.normalizedUrl is string && data.normalizedUrl.size() >= 4 && data.normalizedUrl.size() <= 1000
+        && data.displayDomain is string && data.displayDomain.size() <= 200
+        && data.reportCount is int && data.reportCount >= 1 && data.reportCount <= 100000
+        && isValidStatus(data.status)
+        && data.isDemo is bool
+        && data.lastReportedAt is timestamp;
+    }
+
+    // Validation blueprint: PublicAlert (zero PII, SCAM only)
+    function isValidPublicAlert(data, reportId) {
+      return data.keys().hasAll([
+          'reportId', 'title', 'category', 'status', 'redactedSnippet',
+          'normalizedUrl', 'urlHash', 'displayDomain', 'warningTitles',
+          'reviewExplanation', 'reportCount', 'severity', 'isDemo',
+          'confirmedAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'reportId', 'title', 'category', 'status', 'redactedSnippet',
+          'normalizedUrl', 'urlHash', 'displayDomain', 'warningTitles',
+          'reviewExplanation', 'reportCount', 'severity', 'isDemo',
+          'confirmedAt', 'updatedAt'
+        ])
+        && data.reportId == reportId
+        && data.reportId is string && data.reportId.size() >= 6 && data.reportId.size() <= 40
+        && data.title is string && data.title.size() >= 4 && data.title.size() <= 140
+        && isValidCategory(data.category)
+        && data.status == 'SCAM'
+        && data.redactedSnippet is string && data.redactedSnippet.size() >= 4 && data.redactedSnippet.size() <= 600
+        && data.normalizedUrl is string && data.normalizedUrl.size() <= 1000
+        && data.urlHash is string && data.urlHash.size() <= 64
+        && data.displayDomain is string && data.displayDomain.size() <= 200
+        && isValidWarningList(data.warningTitles, 8)
+        && data.reviewExplanation is string && data.reviewExplanation.size() >= 5 && data.reviewExplanation.size() <= 1500
+        && data.reportCount is int && data.reportCount >= 1 && data.reportCount <= 100000
+        && data.severity in ['HIGH', 'CRITICAL']
+        && data.isDemo is bool
+        && data.confirmedAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation blueprint: Reviewer
+    function isValidReviewer(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'addedBy', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'addedBy', 'createdAt'])
+        && data.uid == uid
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.displayName is string && data.displayName.size() <= 120
+        && data.addedBy is string && data.addedBy.size() <= 160
+        && data.createdAt is timestamp;
+    }
+
+    // Validation blueprint: CampusStats
+    function isValidCampusStats(data) {
+      return data.keys().hasAll([
+          'totalReports', 'pendingCount', 'scamCount', 'suspiciousCount', 'safeCount',
+          'catInternship', 'catScholarship', 'catFeePayment', 'catCredentials', 'catGeneral',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'totalReports', 'pendingCount', 'scamCount', 'suspiciousCount', 'safeCount',
+          'catInternship', 'catScholarship', 'catFeePayment', 'catCredentials', 'catGeneral',
+          'updatedAt'
+        ])
+        && data.totalReports is int && data.totalReports >= 0
+        && data.pendingCount is int && data.pendingCount >= 0
+        && data.scamCount is int && data.scamCount >= 0
+        && data.suspiciousCount is int && data.suspiciousCount >= 0
+        && data.safeCount is int && data.safeCount >= 0
+        && data.catInternship is int && data.catInternship >= 0
+        && data.catScholarship is int && data.catScholarship >= 0
+        && data.catFeePayment is int && data.catFeePayment >= 0
+        && data.catCredentials is int && data.catCredentials >= 0
+        && data.catGeneral is int && data.catGeneral >= 0
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStatsFirstSubmit(data) {
+      return isValidCampusStats(data)
+        && data.totalReports == 1
+        && data.pendingCount == 1
+        && data.scamCount == 0
+        && data.suspiciousCount == 0
+        && data.safeCount == 0
+        && (data.catInternship + data.catScholarship + data.catFeePayment + data.catCredentials + data.catGeneral) == 1
+        && data.updatedAt == request.time;
+    }
+
+    function isValidStatsPublicIncrement(data, prev) {
+      return isValidCampusStats(data)
+        && data.totalReports == prev.totalReports + 1
+        && data.pendingCount == prev.pendingCount + 1
+        && data.scamCount == prev.scamCount
+        && data.suspiciousCount == prev.suspiciousCount
+        && data.safeCount == prev.safeCount
+        && data.catInternship >= prev.catInternship
+        && data.catScholarship >= prev.catScholarship
+        && data.catFeePayment >= prev.catFeePayment
+        && data.catCredentials >= prev.catCredentials
+        && data.catGeneral >= prev.catGeneral
+        && (data.catInternship + data.catScholarship + data.catFeePayment + data.catCredentials + data.catGeneral)
+          == (prev.catInternship + prev.catScholarship + prev.catFeePayment + prev.catCredentials + prev.catGeneral) + 1
+        && data.updatedAt == request.time;
+    }
+
+    // 1. Private raw student reports
+    match /reports/{reportId} {
+      allow get: if isValidId(reportId) && isReviewer();
+      allow list: if isReviewer();
+      allow create: if isValidId(reportId)
+        && isValidReport(incoming(), reportId)
+        && (
+          (isReviewer() && incoming().updatedAt == request.time) ||
+          (incoming().status == 'PENDING'
+            && incoming().reviewExplanation == ''
+            && incoming().reviewedBy == ''
+            && incoming().reviewedAt == null
+            && incoming().isDemo == false
+            && incoming().createdAt == request.time
+            && incoming().updatedAt == request.time)
+        );
+      allow update: if isValidId(reportId)
+        && isValidReport(incoming(), reportId)
+        && isReviewer()
+        && incoming().reportId == existing().reportId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'reviewExplanation', 'reviewedBy', 'reviewedAt', 'updatedAt'
+        ]);
+      allow delete: if isValidId(reportId) && isReviewer();
+    }
+
+    // 2. Public zero-PII report status lookup (exact ID only, no listing)
+    match /report_status/{reportId} {
+      allow get: if isValidId(reportId);
+      allow list: if isReviewer();
+      allow create: if isValidId(reportId)
+        && isValidReportStatus(incoming(), reportId)
+        && existsAfter(/databases/$(database)/documents/reports/$(reportId))
+        && getAfter(/databases/$(database)/documents/reports/$(reportId)).data.category == incoming().category
+        && getAfter(/databases/$(database)/documents/reports/$(reportId)).data.status == incoming().status
+        && getAfter(/databases/$(database)/documents/reports/$(reportId)).data.signalLevel == incoming().signalLevel
+        && getAfter(/databases/$(database)/documents/reports/$(reportId)).data.urlHash == incoming().urlHash
+        && getAfter(/databases/$(database)/documents/reports/$(reportId)).data.normalizedUrl == incoming().normalizedUrl
+        && (
+          (isReviewer() && incoming().updatedAt == request.time) ||
+          (incoming().status == 'PENDING'
+            && incoming().reviewExplanation == ''
+            && incoming().reviewedAt == null
+            && incoming().isDemo == false
+            && incoming().createdAt == request.time
+            && incoming().updatedAt == request.time)
+        );
+      allow update: if isValidId(reportId)
+        && isValidReportStatus(incoming(), reportId)
+        && isReviewer()
+        && incoming().reportId == existing().reportId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'reviewExplanation', 'reviewedAt', 'updatedAt'
+        ]);
+      allow delete: if isValidId(reportId) && isReviewer();
+    }
+
+    // 3. Deduplicated URL groups (exact hash lookup for duplicate detection)
+    match /url_groups/{urlHash} {
+      allow get: if isValidId(urlHash);
+      allow list: if isReviewer();
+      allow create: if isValidId(urlHash)
+        && isValidUrlGroup(incoming(), urlHash)
+        && (
+          (isReviewer() && incoming().lastReportedAt == request.time) ||
+          (incoming().reportCount == 1
+            && incoming().status == 'PENDING'
+            && incoming().isDemo == false
+            && incoming().lastReportedAt == request.time)
+        );
+      allow update: if isValidId(urlHash)
+        && isValidUrlGroup(incoming(), urlHash)
+        && (
+          (isReviewer()
+            && incoming().urlHash == existing().urlHash
+            && incoming().diff(existing()).affectedKeys().hasOnly(['reportCount', 'status', 'lastReportedAt', 'isDemo'])) ||
+          (incoming().urlHash == existing().urlHash
+            && incoming().reportCount == existing().reportCount + 1
+            && incoming().lastReportedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly(['reportCount', 'lastReportedAt']))
+        );
+      allow delete: if isValidId(urlHash) && isReviewer();
+    }
+
+    // 4. Public Campus Alert Board (SCAM only, zero PII)
+    match /public_alerts/{reportId} {
+      allow get: if isValidId(reportId) && (resource == null || existing().status == 'SCAM' || isReviewer());
+      allow list: if resource.data.status == 'SCAM';
+      allow create: if isValidId(reportId)
+        && isValidPublicAlert(incoming(), reportId)
+        && isReviewer()
+        && incoming().confirmedAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(reportId)
+        && isValidPublicAlert(incoming(), reportId)
+        && isReviewer()
+        && incoming().reportId == existing().reportId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'redactedSnippet', 'warningTitles', 'reviewExplanation',
+          'reportCount', 'severity', 'updatedAt'
+        ]);
+      allow delete: if isValidId(reportId) && isReviewer();
+    }
+
+    // 5. Authorized Campus Reviewers (admin-managed)
+    match /reviewers/{uid} {
+      allow get: if isValidId(uid) && isSignedIn() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(uid) && isValidReviewer(incoming(), uid) && isAdmin() && incoming().createdAt == request.time;
+      allow update: if isValidId(uid) && isValidReviewer(incoming(), uid) && isAdmin() && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+
+    // 6. Public aggregate statistics (/stats/campus)
+    match /stats/{docId} {
+      allow get: if docId == 'campus';
+      allow list: if false;
+      allow create: if docId == 'campus'
+        && (
+          (isReviewer() && isValidCampusStats(incoming()) && incoming().updatedAt == request.time) ||
+          isValidStatsFirstSubmit(incoming())
+        );
+      allow update: if docId == 'campus'
+        && (
+          (isReviewer() && isValidCampusStats(incoming()) && incoming().updatedAt == request.time) ||
+          isValidStatsPublicIncrement(incoming(), existing())
+        );
+      allow delete: if false;
+    }
+
+    // 7. Sentinel meta docs (/meta/demo_seed)
+    match /meta/{docId} {
+      allow get: if isValidId(docId) && isReviewer();
+      allow list: if false;
+      allow create: if isValidId(docId)
+        && isReviewer()
+        && incoming().keys().hasAll(['seeded', 'seededBy', 'seededAt'])
+        && incoming().keys().hasOnly(['seeded', 'seededBy', 'seededAt'])
+        && incoming().seeded is bool
+        && incoming().seededBy is string && incoming().seededBy.size() <= 160
+        && incoming().seededAt == request.time;
+      allow update: if isValidId(docId)
+        && isReviewer()
+        && incoming().keys().hasAll(['seeded', 'seededBy', 'seededAt'])
+        && incoming().keys().hasOnly(['seeded', 'seededBy', 'seededAt'])
+        && incoming().seeded is bool
+        && incoming().seededBy is string && incoming().seededBy.size() <= 160
+        && incoming().seededAt == request.time;
+      allow delete: if false;
+    }
+  }
+}
