@@ -665,9 +665,16 @@ export function ReportScamView({
           </button>
 
           {aiError && (
-            <p role="alert" className="text-xs text-amber-200 leading-relaxed">
-              {aiError}
-            </p>
+            <div
+              role="alert"
+              className="flex items-start gap-2 p-3 rounded-lg bg-amber-950/35 border border-amber-500/40 text-xs text-amber-100 leading-relaxed"
+            >
+              <AlertTriangle
+                className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5"
+                aria-hidden="true"
+              />
+              <span>{aiError}</span>
+            </div>
           )}
 
           {aiResult && (
@@ -680,11 +687,24 @@ export function ReportScamView({
               </div>
               <p className="text-slate-300 leading-relaxed">{aiResult.summary}</p>
               {aiResult.redFlags.length > 0 && (
-                <ul className="list-disc list-inside text-slate-300 space-y-1">
-                  {aiResult.redFlags.slice(0, 4).map((flag, idx) => (
-                    <li key={idx}>{flag}</li>
-                  ))}
-                </ul>
+                <div className="space-y-1">
+                  <p className="font-semibold text-slate-200">Observed cues</p>
+                  <ul className="list-disc list-inside text-slate-300 space-y-1">
+                    {aiResult.redFlags.slice(0, 4).map((flag, idx) => (
+                      <li key={idx}>{flag}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {aiResult.safeChecks.length > 0 && (
+                <div className="space-y-1">
+                  <p className="font-semibold text-slate-200">Quick checks</p>
+                  <ul className="list-disc list-inside text-slate-300 space-y-1">
+                    {aiResult.safeChecks.slice(0, 3).map((chk, idx) => (
+                      <li key={idx}>{chk}</li>
+                    ))}
+                  </ul>
+                </div>
               )}
               {aiResult.suggestedCategory !== category && (
                 <button

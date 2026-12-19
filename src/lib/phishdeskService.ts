@@ -849,22 +849,76 @@ export async function seedDemoCampusData(): Promise<{ createdCount: number }> {
   return { createdCount: sampleRecords.length };
 }
 
+const AI_REQUEST_TIMEOUT_MS = 20_000;
+
 export async function analyzeWithGemini(
   message: string,
   url: string
 ): Promise<GeminiAnalysisResponse> {
-  const response = await fetch('/api/analyze', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ message, url }),
-  });
-  const data = (await response.json()) as GeminiAnalysisResponse & {
-    error?: string;
-  };
-  if (!response.ok) {
-    throw new Error(
-      data?.error || 'Unable to run AI analysis right now. Please try again.'
-    );
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), AI_REQUEST_TIMEOUT_MS);
+
+  try {
+    const response = await fetch('/api/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message, url }),
+      signal: controller.signal,
+    });
+
+    const rawText = await response.text();
+    let data: (Partial<GeminiAnalysisResponse> & { error?: string }) | null = null;
+    try {
+      data = rawText
+        ? (JSON.parse(rawText) as Partial<GeminiAnalysisResponse> & { error?: string })
+        : null;
+    } catch {
+      data = null;
+    }
+
+    if (!response.ok) {
+      throw new Error(
+        data?.error ||
+          'Optional AI analysis is temporarily unavailable. You can continue using rule-based warning detection and submit your report.'
+      );
+    }
+
+    if (!data || typeof data.summary !== 'string' || !data.summary.trim()) {
+      throw new Error(
+        'The AI service returned an incomplete response. Please continue using rule-based warning detection.'
+      );
+    }
+
+    return {
+      summary: data.summary,
+      assessment:
+        typeof data.assessment === 'string' && data.assessment.trim()
+          ? data.assessment
+          : 'Manual verification advised',
+      redFlags: Array.isArray(data.redFlags) ? data.redFlags : [],
+      safeChecks: Array.isArray(data.safeChecks) ? data.safeChecks : [],
+      recommendedActions: Array.isArray(data.recommendedActions)
+        ? data.recommendedActions
+        : [],
+      suggestedCategory: data.suggestedCategory || 'General Campus Message',
+    };
+  } catch (err: unknown) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw new Error(
+        'Optional AI analysis timed out after 20 seconds. Rule-based warning detection is still available, and you can submit your report normally.'
+      );
+    }
+    if (err instanceof TypeError) {
+      throw new Error(
+        'Unable to reach the AI analysis service right now. You can continue using rule-based warning detection.'
+      );
+    }
+    throw err instanceof Error
+      ? err
+      : new Error(
+          'Optional AI analysis is unavailable right now. Please continue using rule-based warning detection.'
+        );
+  } finally {
+    window.clearTimeout(timeoutId);
   }
-  return data;
 }
